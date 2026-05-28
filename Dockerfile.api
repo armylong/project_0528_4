@@ -1,0 +1,18 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+RUN npm install -g pnpm@9.0.0
+
+COPY package.json pnpm-workspace.yaml ./
+COPY apps/api/package.json ./apps/api/
+
+RUN pnpm install
+
+COPY . .
+
+RUN chmod +x /app/apps/api/start-dev.sh
+
+EXPOSE 3001
+
+CMD ["/app/apps/api/start-dev.sh"]

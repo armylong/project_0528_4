@@ -1,0 +1,18 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+RUN npm install -g pnpm@9.0.0
+
+COPY package.json pnpm-workspace.yaml ./
+COPY apps/web/package.json ./apps/web/
+
+RUN pnpm install
+
+COPY . .
+
+RUN rm -rf apps/web/app
+
+EXPOSE 3000
+
+CMD ["pnpm", "--filter", "web", "dev"]

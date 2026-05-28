@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: campaign-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: campaign_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d campaign_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks:
+      - campaign-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: campaign-api
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/campaign_db?schema=public
+      - JWT_SECRET=campaign-mvp-super-secret-jwt-key-2024
+      - PORT=3001
+      - NODE_ENV=development
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+      - /app/node_modules
+      - /app/apps/api/node_modules
+    networks:
+      - campaign-network
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: campaign-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - API_URL=http://api:3001
+      - NEXT_PUBLIC_API_URL=http://localhost:3001
+      - NODE_ENV=development
+    depends_on:
+      - api
+    volumes:
+      - ./apps/web/src:/app/apps/web/src
+      - /app/node_modules
+      - /app/apps/web/node_modules
+    networks:
+      - campaign-network
+
+volumes:
+  postgres_data:
+
+networks:
+  campaign-network:
+    driver: bridge

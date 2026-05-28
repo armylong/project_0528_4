@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("MARKETER")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campaigns Campaign[]
+}
+
+model Campaign {
+  id          String            @id @default(uuid())
+  title       String
+  description String?
+  status      String            @default("DRAFT")
+  organizerId String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  organizer   User              @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  sessions    CampaignSession[]
+  leads       Lead[]
+  conversionEvents ConversionEvent[]
+
+  @@index([status])
+}
+
+model CampaignSession {
+  id           String   @id @default(uuid())
+  campaignId   String
+  name         String
+  startTime    DateTime
+  endTime      DateTime
+  capacity     Int
+  usedCapacity Int      @default(0)
+  location     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  campaign      Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  registrations Registration[]
+  checkinCodes  CheckinCode[]
+
+  @@index([campaignId])
+}
+
+model Registration {
+  id              String   @id @default(uuid())
+  campaignSessionId String
+  phone           String
+  name            String
+  email           String?
+  company         String?
+  jobTitle        String?
+  customFields    Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  session     CampaignSession @relation(fields: [campaignSessionId], references: [id], onDelete: Cascade)
+  checkinCode CheckinCode?
+
+  @@unique([campaignSessionId, phone])
+  @@index([campaignSessionId])
+}
+
+model CheckinCode {
+  id              String   @id @default(uuid())
+  registrationId  String   @unique
+  campaignSessionId String
+  code            String   @unique
+  used            Boolean  @default(false)
+  usedAt          DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  registration Registration      @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  session      CampaignSession   @relation(fields: [campaignSessionId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+  @@index([code])
+}
+
+model Lead {
+  id              String   @id @default(uuid())
+  campaignId      String
+  registrationId  String   @unique
+  name            String
+  phone           String
+  email           String?
+  company         String?
+  jobTitle        String?
+  status          String   @default("NEW")
+  assignedTo      String?
+  customFields    Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
+  @@index([status])
+}
+
+model ConversionEvent {
+  id             String   @id @default(uuid())
+  campaignId     String
+  eventType      String
+  registrationId String?
+  checkinCodeId  String?
+  leadId         String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  @@index([campaignId])
+  @@index([eventType])
+}
